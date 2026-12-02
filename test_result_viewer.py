@@ -15,8 +15,8 @@ from PyQt6.QtGui import QColor, QPalette, QPixmap
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
-from result_viewer import (GridPreview, MAX_ZOOM, VIEW_KEYS, ResultPanel,
-                           ZOOM_STEP, load_pixmap)
+from result_viewer import (FOCUS_RING_PX, GridPreview, MAX_ZOOM, VIEW_KEYS,
+                           ResultPanel, ZOOM_STEP, load_pixmap)
 from ui_support import contrast_ratio
 
 
@@ -177,6 +177,35 @@ def test_focus_ring_shows_where_the_keyboard_is(viewer, qapp):
     qapp.processEvents()
     corner = view.viewport().grab().toImage().pixelColor(0, 0)
     assert corner != highlight
+
+
+def test_panning_leaves_no_trails(viewer, qapp):
+    """A pan must redraw the picture, not shift the old pixels, or the focus
+    ring and smoothing seams are dragged across the image."""
+    view = viewer.view
+    viewer.activateWindow()
+    view.setFocus()
+    view.zoom_by(4)
+    qapp.processEvents()
+    view.repaint()
+    for _ in range(5):
+        view.horizontalScrollBar().setValue(
+            view.horizontalScrollBar().value() + 37)
+        view.verticalScrollBar().setValue(
+            view.verticalScrollBar().value() + 23)
+        qapp.processEvents()
+
+    # What is actually on screen, not a fresh render as grab() gives.
+    port = view.viewport()
+    corner = port.mapTo(viewer, port.rect().topLeft())
+    shown = qapp.primaryScreen().grabWindow(viewer.winId()).toImage().copy(
+        corner.x(), corner.y(), port.width(), port.height())
+    margin = FOCUS_RING_PX + 2
+    for y in range(margin, shown.height() - margin, 3):
+        for x in range(margin, shown.width() - margin, 3):
+            c = shown.pixelColor(x, y)
+            assert (abs(c.red() - 10) <= 20 and abs(c.green() - 200) <= 20
+                    and abs(c.blue() - 30) <= 20), (x, y, c.name())
 
 
 def test_keys_are_described_to_everyone(viewer):

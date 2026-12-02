@@ -76,6 +76,13 @@ class ZoomableImageView(QGraphicsView):
         self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
         self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
         self.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        # By default a pan shifts the pixels already on screen and repaints
+        # only the strip it uncovers. That shifts the focus ring, drawn over
+        # the scene in paintEvent, into the picture, and the smoothed image
+        # drawn at a fractional zoom does not line up across the seam with
+        # the strip. Repaint the whole viewport instead.
+        self.setViewportUpdateMode(
+            QGraphicsView.ViewportUpdateMode.FullViewportUpdate)
         self.setBackgroundBrush(Qt.GlobalColor.darkGray)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setToolTip(VIEW_KEYS)
